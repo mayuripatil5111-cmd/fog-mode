@@ -1,10 +1,22 @@
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+
+from database import engine, Base, get_db
+from models import Journey as JourneyModel
+
 from pydantic import BaseModel
+
+
+# Create database tables
+Base.metadata.create_all(bind=engine)
+
 
 app = FastAPI()
 
+
+# Allow React frontend to connect
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -13,6 +25,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Journey input format
 class Journey(BaseModel):
     from_station: str
     to_station: str
@@ -22,17 +36,54 @@ class Journey(BaseModel):
     date: str
     buffer: int
 
+
 @app.get("/")
 def home():
-    return {"message": "Welcome to Fog Mode Backend!"}
+    return {"message": "Fog Mode Backend is Running"}
+
 
 @app.get("/health")
 def health():
-    return {"status": "Backend is running"}
+    return {"status": "OK"}
 
+
+# Save journey in database
 @app.post("/journeys")
-def add_journey(journey: Journey):
+def create_journey(data: Journey, db: Session = Depends(get_db)):
+
+    new_journey = JourneyModel(
+        from_station=data.from_station,
+        to_station=data.to_station,
+        train1=data.train1,
+        train2=data.train2,
+        junction=data.junction,
+        date=data.date,
+        buffer=data.buffer
+    )
+
+    db.add(new_journey)
+    db.commit()
+    db.refresh(new_journey)
+
     return {
-        "message": "Journey added successfully!",
-        "journey": journey
+        "message": "Journey saved successfully!",
+        "journey": {
+            "id": new_journey.id,
+            "from_station": new_journey.from_station,
+            "to_station": new_journey.to_station,
+            "train1": new_journey.train1,
+            "train2": new_journey.train2,
+            "junction": new_journey.junction,
+            "date": new_journey.date,
+            "buffer": new_journey.buffer
+        }
     }
+
+
+# Get all saved journeys
+@app.get("/journeys")
+def get_journeys(db: Session = Depends(get_db)):
+
+    journeys = db.query(JourneyModel).all()
+
+    return journeys
