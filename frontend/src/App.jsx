@@ -1,33 +1,61 @@
 
 import { useState } from "react";
+import axios from "axios";
 import "./App.css";
 
 function App() {
   const [journey, setJourney] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  function addJourney(e) {
+  async function addJourney(e) {
     e.preventDefault();
 
     const form = new FormData(e.target);
 
     const newJourney = {
-      from: form.get("from"),
-      to: form.get("to"),
+      from_station: form.get("from"),
+      to_station: form.get("to"),
       train1: form.get("train1"),
       train2: form.get("train2"),
       junction: form.get("junction"),
       date: form.get("date"),
-      buffer: form.get("buffer")
+      buffer: Number(form.get("buffer"))
     };
 
-    setJourney(newJourney);
-    e.target.reset();
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await axios.post(
+        "http://127.0.0.1:8000/journeys",
+        newJourney
+      );
+
+      const data = response.data.journey;
+
+      setJourney({
+        from: data.from_station,
+        to: data.to_station,
+        train1: data.train1,
+        train2: data.train2,
+        junction: data.junction,
+        date: data.date,
+        buffer: data.buffer
+      });
+
+      e.target.reset();
+
+    } catch (err) {
+      setError("Unable to add journey. Please check your backend server.");
+    }
+
+    setLoading(false);
   }
 
   return (
     <div className="app">
 
-      {/* Navigation */}
       <nav className="navbar">
         <div className="logo">
           <span className="logo-icon">🚆</span>
@@ -43,13 +71,13 @@ function App() {
         <button className="profile-button">Passenger</button>
       </nav>
 
-      {/* Main Dashboard */}
       <main className="container" id="dashboard">
 
         <section className="welcome">
           <div>
             <p className="small-heading">SMART RAILWAY TRAVEL ASSISTANT</p>
-            <h1>Travel smarter.<br />
+            <h1>
+              Travel smarter.<br />
               <span>Avoid missed connections.</span>
             </h1>
             <p className="welcome-text">
@@ -65,7 +93,6 @@ function App() {
           <div className="train-image">🚆</div>
         </section>
 
-        {/* Information Cards */}
         <section className="stats">
           <div className="stat-card">
             <div className="stat-icon blue">🚆</div>
@@ -88,7 +115,6 @@ function App() {
           </div>
         </section>
 
-        {/* Journey Form */}
         <section className="section" id="journey">
           <div className="section-heading">
             <div>
@@ -101,58 +127,35 @@ function App() {
           <form className="journey-form" onSubmit={addJourney}>
 
             <div className="form-grid">
+
               <div className="form-group">
                 <label>Starting Station</label>
-                <input
-                  name="from"
-                  placeholder="e.g. Mumbai"
-                  required
-                />
+                <input name="from" placeholder="e.g. Mumbai" required />
               </div>
 
               <div className="form-group">
                 <label>Destination Station</label>
-                <input
-                  name="to"
-                  placeholder="e.g. Delhi"
-                  required
-                />
+                <input name="to" placeholder="e.g. Delhi" required />
               </div>
 
               <div className="form-group">
                 <label>First Train Number</label>
-                <input
-                  name="train1"
-                  placeholder="e.g. 12137"
-                  required
-                />
+                <input name="train1" placeholder="e.g. 12137" required />
               </div>
 
               <div className="form-group">
                 <label>Connecting Train Number</label>
-                <input
-                  name="train2"
-                  placeholder="e.g. 12627"
-                  required
-                />
+                <input name="train2" placeholder="e.g. 12627" required />
               </div>
 
               <div className="form-group">
                 <label>Connecting Station</label>
-                <input
-                  name="junction"
-                  placeholder="e.g. Bhopal"
-                  required
-                />
+                <input name="junction" placeholder="e.g. Bhopal" required />
               </div>
 
               <div className="form-group">
                 <label>Travel Date</label>
-                <input
-                  type="date"
-                  name="date"
-                  required
-                />
+                <input type="date" name="date" required />
               </div>
 
               <div className="form-group">
@@ -165,15 +168,22 @@ function App() {
                   required
                 />
               </div>
+
             </div>
 
-            <button type="submit" className="submit-button">
-              Add My Journey →
+            <button
+              type="submit"
+              className="submit-button"
+              disabled={loading}
+            >
+              {loading ? "Adding Journey..." : "Add My Journey →"}
             </button>
+
+            {error && <p style={{ color: "red" }}>{error}</p>}
+
           </form>
         </section>
 
-        {/* Journey Status */}
         <section className="section">
           <div className="section-heading">
             <div>
@@ -184,6 +194,7 @@ function App() {
 
           {journey ? (
             <div className="journey-card">
+
               <div className="journey-top">
                 <h3>{journey.from} → {journey.to}</h3>
                 <span className="added-label">Journey Added</span>
@@ -198,10 +209,11 @@ function App() {
               </div>
 
               <p className="demo-note">
-                Your journey details are currently stored in this page only.
-                Delay prediction and connection-risk monitoring will be
-                connected in a later development step.
+                Journey details are successfully received from the Python
+                backend. Permanent database storage and delay prediction
+                will be added in later steps.
               </p>
+
             </div>
           ) : (
             <div className="empty-card">
@@ -212,7 +224,6 @@ function App() {
           )}
         </section>
 
-        {/* About */}
         <section className="about-section" id="about">
           <h2>Why Fog Mode?</h2>
           <p>
