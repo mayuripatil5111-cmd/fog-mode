@@ -1,10 +1,14 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import axios from "axios";
 import "./App.css";
 
 function App() {
   const [journey, setJourney] = useState(null);
+  const [journeys, setJourneys] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -14,12 +18,36 @@ function App() {
   const [incomingArrival, setIncomingArrival] = useState(
     "2026-12-20T09:30"
   );
+
   const [scheduledDeparture, setScheduledDeparture] = useState(
     "2026-12-20T10:00"
   );
-  const [turnaround, setTurnaround] = useState(45);
 
+  const [turnaround, setTurnaround] = useState(45);
   const [rakeError, setRakeError] = useState("");
+
+  // Fetch journey history
+  async function fetchJourneys() {
+    setHistoryLoading(true);
+    setHistoryError("");
+
+    try {
+      const response = await axios.get(
+        "http://127.0.0.1:8000/journeys"
+      );
+
+      setJourneys(response.data);
+    } catch (err) {
+      setHistoryError("Unable to load journey history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  // Load history when dashboard opens
+  useEffect(() => {
+    fetchJourneys();
+  }, []);
 
   // Add Journey
   async function addJourney(e) {
@@ -28,11 +56,11 @@ function App() {
     const form = new FormData(e.target);
 
     const newJourney = {
-      from_station: form.get("from"),
-      to_station: form.get("to"),
-      train1: form.get("train1"),
-      train2: form.get("train2"),
-      junction: form.get("junction"),
+      from_station: form.get("from").trim(),
+      to_station: form.get("to").trim(),
+      train1: form.get("train1").trim(),
+      train2: form.get("train2").trim(),
+      junction: form.get("junction").trim(),
       date: form.get("date"),
       buffer: Number(form.get("buffer"))
     };
@@ -62,13 +90,16 @@ function App() {
 
       e.target.reset();
 
+      // Refresh journey history
+      await fetchJourneys();
+
     } catch (err) {
       setError(
         "Unable to add journey. Please check your backend server."
       );
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   // Complete Rake and Passenger Connection Risk Analysis
@@ -96,9 +127,9 @@ function App() {
       setRakeError(
         "Unable to calculate complete risk. Check backend."
       );
+    } finally {
+      setCompleteLoading(false);
     }
-
-    setCompleteLoading(false);
   }
 
   return (
@@ -116,6 +147,7 @@ function App() {
         <div className="nav-links">
           <a href="#dashboard">Dashboard</a>
           <a href="#journey">My Journey</a>
+          <a href="#history">Journey History</a>
           <a href="#about">About</a>
         </div>
 
@@ -158,7 +190,7 @@ function App() {
           <div className="stat-card">
             <div className="stat-icon blue">🚆</div>
             <p>Tracked Journeys</p>
-            <h2>{journey ? "1" : "0"}</h2>
+            <h2>{journeys.length}</h2>
           </div>
 
           <div className="stat-card">
@@ -343,6 +375,94 @@ function App() {
 
         </section>
 
+        {/* Journey History */}
+        <section className="section" id="history">
+
+          <div className="section-heading">
+            <div>
+              <p className="small-heading">YOUR SAVED JOURNEYS</p>
+              <h2>Journey History</h2>
+              <p>View all your previously added journeys.</p>
+            </div>
+
+            <button
+              className="submit-button"
+              type="button"
+              onClick={fetchJourneys}
+              disabled={historyLoading}
+            >
+              {historyLoading ? "Loading..." : "Refresh History"}
+            </button>
+          </div>
+
+          {historyLoading && (
+            <p>Loading your journey history...</p>
+          )}
+
+          {historyError && (
+            <p style={{ color: "red" }}>{historyError}</p>
+          )}
+
+          {!historyLoading && !historyError && journeys.length === 0 && (
+            <div className="empty-card">
+              <div className="empty-icon">🚆</div>
+              <h3>No journey history found</h3>
+              <p>Add a journey to see it here.</p>
+            </div>
+          )}
+
+          {!historyLoading && journeys.length > 0 && (
+            <div className="journey-history-list">
+
+              {journeys.map((item) => (
+                <div className="journey-card" key={item.id}>
+
+                  <div className="journey-top">
+                    <h3>
+                      {item.from_station} → {item.to_station}
+                    </h3>
+
+                    <span className="added-label">
+                      Saved
+                    </span>
+                  </div>
+
+                  <div className="journey-details">
+
+                    <p>
+                      <strong>First Train:</strong> {item.train1}
+                    </p>
+
+                    <p>
+                      <strong>Connecting Train:</strong> {item.train2}
+                    </p>
+
+                    <p>
+                      <strong>Junction:</strong> {item.junction}
+                    </p>
+
+                    <p>
+                      <strong>Travel Date:</strong> {item.date}
+                    </p>
+
+                    <p>
+                      <strong>Minimum Buffer:</strong> {item.buffer} minutes
+                    </p>
+
+                    <p>
+                      <strong>Journey ID:</strong> {item.id}
+                    </p>
+
+                  </div>
+
+                </div>
+              ))}
+
+            </div>
+          )}
+
+        </section>
+
         {/* Complete Risk Analysis */}
         <section className="section">
 
@@ -456,16 +576,18 @@ function App() {
                   Risk Level:{" "}
                   {completeResult.connection_risk.risk_level}
                 </h2>
-                {completeResult.connection_risk.risk_level === "HIGH" && (
-  <div className="high-risk-alert">
-    <h3>⚠️ Connection at High Risk!</h3>
 
-    <p>
-      Your connecting train may be missed.
-      Please check alternative travel options.
-    </p>
-  </div>
-)}
+                {completeResult.connection_risk.risk_level === "HIGH" && (
+                  <div className="high-risk-alert">
+                    <h3>⚠️ Connection at High Risk!</h3>
+
+                    <p>
+                      Your connecting train may be missed.
+                      Please check alternative travel options.
+                    </p>
+                  </div>
+                )}
+
               </div>
 
             )}
