@@ -30,6 +30,9 @@ const [fogLevel, setFogLevel] = useState("clear");
 const [fogResult, setFogResult] = useState(null);
 const [fogLoading, setFogLoading] = useState(false);
 const [fogError, setFogError] = useState("");
+const [notifications, setNotifications] = useState([]);
+
+
   // Fetch journey history
   async function fetchJourneys() {
     setHistoryLoading(true);
@@ -127,6 +130,17 @@ const [fogError, setFogError] = useState("");
       );
 
       setCompleteResult(response.data);
+      if (response.data.connection_risk.risk_level === "HIGH") {
+        setNotifications([
+          {
+            message: "Your connecting train is at HIGH risk!",
+            fog: response.data.fog_analysis.fog_level,
+            delay: response.data.fog_analysis.simulated_delay
+          }
+        ]);
+      } else {
+        setNotifications([]);
+      }
 
     } catch (err) {
       setRakeError(
@@ -700,6 +714,44 @@ async function handleFogSimulation() {
 
           </div>
         </section>
+
+{/* Passenger Notifications */}
+<section className="section" id="notifications">
+
+  <div className="section-heading">
+    <div>
+      <p className="small-heading">PASSENGER ALERTS</p>
+      <h2>Passenger Notifications</h2>
+      <p>Important updates about your connecting journey.</p>
+    </div>
+  </div>
+
+  {notifications.length === 0 ? (
+    <div className="empty-card">
+      <h3>No new notifications</h3>
+      <p>Notifications will appear when a high-risk journey is detected.</p>
+    </div>
+  ) : (
+    notifications.map((item, index) => (
+      <div className="high-risk-alert" key={index}>
+        <h3>⚠️ High-Risk Journey Alert!</h3>
+
+        <p>{item.message}</p>
+
+        <p>
+          <strong>Fog Condition:</strong> {item.fog}
+        </p>
+
+        <p>
+          <strong>Simulated Delay:</strong> {item.delay} minutes
+        </p>
+
+        <p>Please check alternative travel options.</p>
+      </div>
+    ))
+  )}
+
+</section>
 
         {/* About Section */}
         <section className="about-section" id="about">
