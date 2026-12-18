@@ -11,6 +11,13 @@ function App() {
   const [risk, setRisk] = useState(null);
   const [riskLoading, setRiskLoading] = useState(false);
   const [riskError, setRiskError] = useState("");
+  const [incomingArrival, setIncomingArrival] = useState("2026-12-20T09:30");
+const [scheduledDeparture, setScheduledDeparture] = useState("2026-12-20T10:00");
+const [turnaround, setTurnaround] = useState(45);
+
+const [rakeResult, setRakeResult] = useState(null);
+const [rakeLoading, setRakeLoading] = useState(false);
+const [rakeError, setRakeError] = useState("");
   async function addJourney(e) {
     e.preventDefault();
 
@@ -79,7 +86,29 @@ function App() {
   
     setRiskLoading(false);
   }
+  async function checkRake() {
+    try {
+      setRakeLoading(true);
+      setRakeError("");
+      setRakeResult(null);
   
+      const response = await axios.post(
+        "http://127.0.0.1:8000/rake-analysis",
+        {
+          incoming_arrival: incomingArrival,
+          scheduled_departure: scheduledDeparture,
+          turnaround: Number(turnaround)
+        }
+      );
+  
+      setRakeResult(response.data);
+  
+    } catch (err) {
+      setRakeError("Unable to calculate rake delay. Check backend server.");
+    }
+  
+    setRakeLoading(false);
+  }
   return (
     <div className="app">
 
@@ -293,6 +322,82 @@ function App() {
             </div>
           )}
         </section>
+
+        <section className="section">
+  <div className="section-heading">
+    <div>
+      <p className="small-heading">RAKE TURNAROUND</p>
+      <h2>Rake Delay Analysis</h2>
+      <p>Estimate outgoing train delays using turnaround time.</p>
+    </div>
+  </div>
+
+  <div className="journey-form">
+    <div className="form-grid">
+
+      <div className="form-group">
+        <label>Incoming Train Arrival</label>
+        <input
+          type="datetime-local"
+          value={incomingArrival}
+          onChange={(e) => setIncomingArrival(e.target.value)}
+        />
+      </div>
+
+      <div className="form-group">
+        <label>Scheduled Outgoing Departure</label>
+        <input
+          type="datetime-local"
+          value={scheduledDeparture}
+          onChange={(e) => setScheduledDeparture(e.target.value)}
+        />
+      </div>
+
+      <div className="form-group">
+        <label>Minimum Turnaround (minutes)</label>
+        <input
+          type="number"
+          min="0"
+          value={turnaround}
+          onChange={(e) => setTurnaround(e.target.value)}
+        />
+      </div>
+
+    </div>
+
+    <button
+      type="button"
+      className="submit-button"
+      onClick={checkRake}
+      disabled={rakeLoading}
+    >
+      {rakeLoading ? "Calculating..." : "Calculate Rake Delay"}
+    </button>
+
+    {rakeError && (
+      <p style={{ color: "red" }}>{rakeError}</p>
+    )}
+
+    {rakeResult && (
+      <div className="journey-card">
+        <h3>Rake Analysis Result</h3>
+
+        <p>
+          Scheduled Departure: {rakeResult.scheduled_departure}
+        </p>
+
+        <p>
+          Estimated Departure: {rakeResult.estimated_departure}
+        </p>
+
+        <h3>
+          Outgoing Delay: {rakeResult.outgoing_delay} minutes
+        </h3>
+      </div>
+    )}
+  </div>
+</section>
+
 
         <section className="about-section" id="about">
           <h2>Why Fog Mode?</h2>

@@ -9,6 +9,7 @@ from models import Journey as JourneyModel
 from pydantic import BaseModel
 
 from prediction import check_connection
+from rake import calculate_rake_delay
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
@@ -40,6 +41,10 @@ class Journey(BaseModel):
 class DelayRequest(BaseModel):
     buffer: int
     delay: int
+class RakeRequest(BaseModel):
+    incoming_arrival: str
+    scheduled_departure: str
+    turnaround: int
 
 @app.get("/")
 def home():
@@ -101,3 +106,13 @@ def predict_risk(data: DelayRequest):
     )
 
     return result
+@app.post("/rake-analysis")
+def rake_analysis(data: RakeRequest):
+
+    result = calculate_rake_delay(
+        data.incoming_arrival,
+        data.scheduled_departure,
+        data.turnaround
+    )
+
+    return result    
