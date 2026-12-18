@@ -45,7 +45,11 @@ class RakeRequest(BaseModel):
     incoming_arrival: str
     scheduled_departure: str
     turnaround: int
-
+class JourneyRiskRequest(BaseModel):
+    buffer: int
+    incoming_arrival: str
+    scheduled_departure: str
+    turnaround: int
 @app.get("/")
 def home():
     return {"message": "Fog Mode Backend is Running"}
@@ -116,3 +120,24 @@ def rake_analysis(data: RakeRequest):
     )
 
     return result    
+@app.post("/complete-risk-analysis")
+def complete_risk_analysis(data: JourneyRiskRequest):
+
+    # Step 1: Calculate rake delay
+    rake_result = calculate_rake_delay(
+        data.incoming_arrival,
+        data.scheduled_departure,
+        data.turnaround
+    )
+
+    # Step 2: Calculate passenger connection risk
+    risk_result = check_connection(
+        data.buffer,
+        rake_result["outgoing_delay"]
+    )
+
+    # Step 3: Return both results
+    return {
+        "rake_analysis": rake_result,
+        "connection_risk": risk_result
+    }    
