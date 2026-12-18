@@ -8,7 +8,7 @@ from models import Journey as JourneyModel
 
 from pydantic import BaseModel
 
-
+from prediction import check_connection
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
@@ -36,6 +36,10 @@ class Journey(BaseModel):
     date: str
     buffer: int
 
+# Delay prediction input format
+class DelayRequest(BaseModel):
+    buffer: int
+    delay: int
 
 @app.get("/")
 def home():
@@ -87,3 +91,13 @@ def get_journeys(db: Session = Depends(get_db)):
     journeys = db.query(JourneyModel).all()
 
     return journeys
+
+@app.post("/predict-risk")
+def predict_risk(data: DelayRequest):
+
+    result = check_connection(
+        data.buffer,
+        data.delay
+    )
+
+    return result

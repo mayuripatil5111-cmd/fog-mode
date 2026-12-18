@@ -7,7 +7,10 @@ function App() {
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
+  const [delay, setDelay] = useState(20);
+  const [risk, setRisk] = useState(null);
+  const [riskLoading, setRiskLoading] = useState(false);
+  const [riskError, setRiskError] = useState("");
   async function addJourney(e) {
     e.preventDefault();
 
@@ -53,6 +56,30 @@ function App() {
     setLoading(false);
   }
 
+  async function checkRisk() {
+    if (!journey) return;
+  
+    try {
+      setRiskLoading(true);
+      setRiskError("");
+  
+      const response = await axios.post(
+        "http://127.0.0.1:8000/predict-risk",
+        {
+          buffer: journey.buffer,
+          delay: Number(delay)
+        }
+      );
+  
+      setRisk(response.data);
+  
+    } catch (err) {
+      setRiskError("Unable to calculate risk. Check backend server.");
+    }
+  
+    setRiskLoading(false);
+  }
+  
   return (
     <div className="app">
 
@@ -209,10 +236,53 @@ function App() {
               </div>
 
               <p className="demo-note">
-                Journey details are successfully received from the Python
-                backend. Permanent database storage and delay prediction
-                will be added in later steps.
-              </p>
+  Your journey is saved in the database. Fog Mode uses
+  simulated delay data to calculate your connection risk.
+</p>
+
+              <div className="risk-check">
+
+<h3>Check Connection Risk</h3>
+
+<label>Simulated Train Delay (minutes)</label>
+
+<input
+  type="number"
+  min="0"
+  value={delay}
+  onChange={(e) => setDelay(e.target.value)}
+/>
+
+<button
+  type="button"
+  className="submit-button"
+  onClick={checkRisk}
+  disabled={riskLoading}
+>
+  {riskLoading ? "Checking..." : "Check Connection Risk"}
+</button>
+
+{riskError && (
+  <p style={{ color: "red" }}>{riskError}</p>
+)}
+
+{risk && (
+  <div>
+    <h3>Connection Risk Result</h3>
+
+    <p>
+      Simulated Delay: {risk.simulated_delay} minutes
+    </p>
+
+    <p>
+      Remaining Buffer: {risk.remaining_buffer} minutes
+    </p>
+
+    <h2>Risk Level: {risk.risk_level}</h2>
+  </div>
+)}
+
+</div>
 
             </div>
           ) : (
