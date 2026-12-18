@@ -456,7 +456,16 @@ function App() {
                   Risk Level:{" "}
                   {completeResult.connection_risk.risk_level}
                 </h2>
+                {completeResult.connection_risk.risk_level === "HIGH" && (
+  <div className="high-risk-alert">
+    <h3>⚠️ Connection at High Risk!</h3>
 
+    <p>
+      Your connecting train may be missed.
+      Please check alternative travel options.
+    </p>
+  </div>
+)}
               </div>
 
             )}
