@@ -2,14 +2,14 @@
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 
 from database import engine, Base, get_db
 from models import Journey as JourneyModel
-
-from pydantic import BaseModel
-
-from prediction import check_connection
+from prediction import check_connection, simulate_fog_delay
 from rake import calculate_rake_delay
+
+
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
@@ -37,19 +37,34 @@ class Journey(BaseModel):
     date: str
     buffer: int
 
+
 # Delay prediction input format
 class DelayRequest(BaseModel):
     buffer: int
     delay: int
+
+
+# Rake analysis input format
 class RakeRequest(BaseModel):
     incoming_arrival: str
     scheduled_departure: str
     turnaround: int
+
+
+# Complete risk analysis input format
 class JourneyRiskRequest(BaseModel):
     buffer: int
     incoming_arrival: str
     scheduled_departure: str
     turnaround: int
+    fog_level: str
+
+
+# Fog simulation input format
+class FogRequest(BaseModel):
+    fog_level: str
+
+
 @app.get("/")
 def home():
     return {"message": "Fog Mode Backend is Running"}
@@ -101,6 +116,8 @@ def get_journeys(db: Session = Depends(get_db)):
 
     return journeys
 
+
+# Basic connection risk API
 @app.post("/predict-risk")
 def predict_risk(data: DelayRequest):
 
@@ -110,6 +127,9 @@ def predict_risk(data: DelayRequest):
     )
 
     return result
+
+
+# Rake turnaround analysis API
 @app.post("/rake-analysis")
 def rake_analysis(data: RakeRequest):
 
@@ -119,25 +139,55 @@ def rake_analysis(data: RakeRequest):
         data.turnaround
     )
 
-    return result    
+    return result
+
+
+# Complete risk analysis API
 @app.post("/complete-risk-analysis")
 def complete_risk_analysis(data: JourneyRiskRequest):
 
-    # Step 1: Calculate rake delay
+    # Calculate rake delay
     rake_result = calculate_rake_delay(
         data.incoming_arrival,
         data.scheduled_departure,
         data.turnaround
     )
 
-    # Step 2: Calculate passenger connection risk
-    risk_result = check_connection(
-        data.buffer,
-        rake_result["outgoing_delay"]
+    # Calculate simulated fog delay
+    fog_delay = simulate_fog_delay(data.fog_level)
+
+    # Use the larger delay to avoid double-counting
+    total_delay = max(
+        rake_result["outgoing_delay"],
+        fog_delay
     )
 
-    # Step 3: Return both results
+    # Calculate passenger connection risk
+    risk_result = check_connection(
+        data.buffer,
+        total_delay
+    )
+
     return {
         "rake_analysis": rake_result,
+
+        "fog_analysis": {
+            "fog_level": data.fog_level.lower().strip(),
+            "simulated_delay": fog_delay
+        },
+
         "connection_risk": risk_result
-    }    
+    }
+
+
+# Fog delay simulation API
+@app.post("/simulate-fog")
+def simulate_fog(data: FogRequest):
+
+    delay = simulate_fog_delay(data.fog_level)
+
+    return {
+        "fog_level": data.fog_level.lower().strip(),
+        "simulated_delay": delay,
+        "message": "Fog delay is simulated for demonstration."
+    }

@@ -25,7 +25,11 @@ function App() {
 
   const [turnaround, setTurnaround] = useState(45);
   const [rakeError, setRakeError] = useState("");
-
+// Fog Simulation
+const [fogLevel, setFogLevel] = useState("clear");
+const [fogResult, setFogResult] = useState(null);
+const [fogLoading, setFogLoading] = useState(false);
+const [fogError, setFogError] = useState("");
   // Fetch journey history
   async function fetchJourneys() {
     setHistoryLoading(true);
@@ -117,7 +121,8 @@ function App() {
           buffer: journey.buffer,
           incoming_arrival: incomingArrival,
           scheduled_departure: scheduledDeparture,
-          turnaround: Number(turnaround)
+          turnaround: Number(turnaround),
+          fog_level: fogLevel
         }
       );
 
@@ -131,6 +136,28 @@ function App() {
       setCompleteLoading(false);
     }
   }
+// Simulate Fog Delay
+async function handleFogSimulation() {
+  try {
+    setFogLoading(true);
+    setFogError("");
+    setFogResult(null);
+
+    const response = await axios.post(
+      "http://127.0.0.1:8000/simulate-fog",
+      {
+        fog_level: fogLevel
+      }
+    );
+
+    setFogResult(response.data);
+
+  } catch (err) {
+    setFogError("Unable to simulate fog delay. Check backend.");
+  } finally {
+    setFogLoading(false);
+  }
+}
 
   return (
     <div className="app">
@@ -463,6 +490,72 @@ function App() {
 
         </section>
 
+
+{/* Fog Delay Simulation */}
+<section className="section" id="fog-simulation">
+
+  <div className="section-heading">
+    <div>
+      <p className="small-heading">FOG CONDITION CHECK</p>
+      <h2>Fog Delay Simulation</h2>
+      <p>Select a fog condition to estimate the possible train delay.</p>
+    </div>
+  </div>
+
+  <div className="journey-form">
+
+    <div className="form-group">
+      <label>Select Fog Condition</label>
+
+      <select
+        value={fogLevel}
+        onChange={(e) => {
+          setFogLevel(e.target.value);
+          setFogResult(null);
+        }}
+      >
+        <option value="clear">Clear</option>
+        <option value="light">Light Fog</option>
+        <option value="moderate">Moderate Fog</option>
+        <option value="dense">Dense Fog</option>
+      </select>
+    </div>
+
+    <button
+      type="button"
+      className="submit-button"
+      onClick={handleFogSimulation}
+      disabled={fogLoading}
+    >
+      {fogLoading ? "Simulating..." : "Simulate Fog Delay"}
+    </button>
+
+    {fogError && (
+      <p style={{ color: "red" }}>{fogError}</p>
+    )}
+
+    {fogResult && (
+      <div className="journey-card">
+        <h3>Fog Simulation Result</h3>
+
+        <p>
+          <strong>Fog Condition:</strong> {fogResult.fog_level}
+        </p>
+
+        <h2>
+          Estimated Delay: {fogResult.simulated_delay} minutes
+        </h2>
+
+        <p className="demo-note">
+          {fogResult.message}
+        </p>
+      </div>
+    )}
+
+  </div>
+</section>
+
+
         {/* Complete Risk Analysis */}
         <section className="section">
 
@@ -543,6 +636,19 @@ function App() {
                 <h3>Complete Risk Analysis</h3>
 
                 <h4>Rake Analysis</h4>
+                <h4>Fog Analysis</h4>
+
+<p>
+  Fog Condition:{" "}
+  {completeResult.fog_analysis.fog_level}
+</p>
+
+<p>
+  Fog Simulated Delay:{" "}
+  {completeResult.fog_analysis.simulated_delay} minutes
+</p>
+
+<hr />
 
                 <p>
                   Scheduled Departure:{" "}
