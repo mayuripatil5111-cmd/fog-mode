@@ -11,6 +11,8 @@ function App() {
   const [risk, setRisk] = useState(null);
   const [riskLoading, setRiskLoading] = useState(false);
   const [riskError, setRiskError] = useState("");
+  const [completeResult, setCompleteResult] = useState(null);
+const [completeLoading, setCompleteLoading] = useState(false);
   const [incomingArrival, setIncomingArrival] = useState("2026-12-20T09:30");
 const [scheduledDeparture, setScheduledDeparture] = useState("2026-12-20T10:00");
 const [turnaround, setTurnaround] = useState(45);
@@ -109,6 +111,34 @@ const [rakeError, setRakeError] = useState("");
   
     setRakeLoading(false);
   }
+  async function checkCompleteRisk() {
+    if (!journey) return;
+  
+    try {
+      setCompleteLoading(true);
+      setRakeError("");
+      setCompleteResult(null);
+  
+      const response = await axios.post(
+        "http://127.0.0.1:8000/complete-risk-analysis",
+        {
+          buffer: journey.buffer,
+          incoming_arrival: incomingArrival,
+          scheduled_departure: scheduledDeparture,
+          turnaround: Number(turnaround)
+        }
+      );
+  
+      setCompleteResult(response.data);
+  
+    } catch (err) {
+      setRakeError("Unable to calculate complete risk. Check backend.");
+    }
+  
+    setCompleteLoading(false);
+  }
+
+  
   return (
     <div className="app">
 
@@ -366,35 +396,59 @@ const [rakeError, setRakeError] = useState("");
     </div>
 
     <button
-      type="button"
-      className="submit-button"
-      onClick={checkRake}
-      disabled={rakeLoading}
-    >
-      {rakeLoading ? "Calculating..." : "Calculate Rake Delay"}
-    </button>
+  type="button"
+  className="submit-button"
+  onClick={checkCompleteRisk}
+  disabled={completeLoading || !journey}
+>
+  {completeLoading ? "Calculating..." : "Calculate Complete Risk"}
+</button>
 
     {rakeError && (
       <p style={{ color: "red" }}>{rakeError}</p>
     )}
 
-    {rakeResult && (
-      <div className="journey-card">
-        <h3>Rake Analysis Result</h3>
+{completeResult && (
+  <div className="journey-card">
 
-        <p>
-          Scheduled Departure: {rakeResult.scheduled_departure}
-        </p>
+    <h3>Complete Risk Analysis</h3>
 
-        <p>
-          Estimated Departure: {rakeResult.estimated_departure}
-        </p>
+    <h4>Rake Analysis</h4>
 
-        <h3>
-          Outgoing Delay: {rakeResult.outgoing_delay} minutes
-        </h3>
-      </div>
-    )}
+    <p>
+      Scheduled Departure:{" "}
+      {completeResult.rake_analysis.scheduled_departure}
+    </p>
+
+    <p>
+      Estimated Departure:{" "}
+      {completeResult.rake_analysis.estimated_departure}
+    </p>
+
+    <p>
+      Outgoing Delay:{" "}
+      {completeResult.rake_analysis.outgoing_delay} minutes
+    </p>
+
+    <hr />
+
+    <h4>Passenger Connection Risk</h4>
+
+    <p>
+      Original Buffer: {journey.buffer} minutes
+    </p>
+
+    <p>
+      Remaining Buffer:{" "}
+      {completeResult.connection_risk.remaining_buffer} minutes
+    </p>
+
+    <h2>
+      Risk Level: {completeResult.connection_risk.risk_level}
+    </h2>
+
+  </div>
+)}
   </div>
 </section>
 
