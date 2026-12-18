@@ -753,6 +753,49 @@ async function handleFogSimulation() {
 
 </section>
 
+{/* Alternative Journey Suggestions */}
+<section className="section" id="alternatives">
+
+  <div className="section-heading">
+    <div>
+      <p className="small-heading">BACKUP TRAVEL PLAN</p>
+      <h2>Alternative Journey Suggestions</h2>
+      <p>Possible actions to consider when your connection is at risk.</p>
+    </div>
+  </div>
+
+  {completeResult &&
+   completeResult.connection_risk.risk_level === "HIGH" ? (
+
+    <div className="journey-card">
+
+      <h3>⚠️ Your Journey Needs Attention</h3>
+
+      <div className="journey-details">
+        <p>1. Check an earlier connecting train.</p>
+        <p>2. Explore another connecting route.</p>
+        <p>3. Contact railway enquiry before changing your journey.</p>
+      </div>
+
+      <p className="demo-note">
+        These are demo suggestions only. Train schedules and
+        seat availability are not verified.
+      </p>
+
+    </div>
+
+  ) : (
+
+    <div className="empty-card">
+      <h3>No alternative journey needed right now.</h3>
+      <p>Suggestions will appear when your connection risk is HIGH.</p>
+    </div>
+
+  )}
+
+</section>
+
+
         {/* About Section */}
         <section className="about-section" id="about">
           <h2>Why Fog Mode?</h2>
